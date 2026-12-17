@@ -1,0 +1,16 @@
+{
+  "lines": [
+    "The observatory lights have gone out.",
+    "Wait a moment for your eyes to adjust.",
+    "A bright point appears in the east.",
+    "You are looking at the evening sky.",
+    "Now trace the arc to the horizon.",
+    "The next room shows the same sky in winter."
+  ],
+  "no_seam_after": [4],
+  "clips": [
+    {"id": "opening-a", "first": 1, "last": 3},
+    {"id": "middle-b", "first": 3, "last": 5},
+    {"id": "winter-c", "first": 6, "last": 6}
+  ]
+}

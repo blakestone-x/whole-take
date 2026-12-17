@@ -1,0 +1,69 @@
+# Whole Take
+
+A paper-edit planner for narration. Keep approved clips whole, skip cuts at
+marked boundaries, and print the smallest pickup list for the script.
+
+Two approved clips can cover every word and still not fit together. If one
+clip ends on line 3 and the other starts on line 3, using both whole repeats
+that line. Whole Take checks the sequence rather than the coverage union.
+
+## Try it offline
+
+Run from the project folder with Python 3.10+, no dependencies:
+
+```sh
+python3 whole_take.py examples/planetarium.json
+```
+
+```text
+PICKUPS REQUIRED | 2 script lines to rerecord
+  KEEP opening-a | lines 1–3
+  RECORD | lines 4–5
+    Cue only (3): A bright point appears in the east.
+    4: You are looking at the evening sky.
+    5: Now trace the arc to the horizon.
+  KEEP winter-c | line 6
+```
+
+The tool keeps the opening and winter clips. It asks for one continuous read
+of lines 4 and 5, and leaves their protected seam untouched. The output
+includes line 3 for delivery context, not as part of the new clip.
+
+## Describe your script
+
+Provide a UTF-8 JSON file like the supplied example.
+
+- **`lines`**: the current script, one printable, nonblank line per array entry
+  (1–300 entries, up to 300 characters each). Line numbers start at 1.
+- **`clips`**: up to 2,000 *already approved* whole clips. Each has a unique
+  `id`, inclusive `first` and `last` line numbers. Supply only clips for this
+  script revision. Clip IDs are case-sensitive, use letters, digits, dots,
+  hyphens, or underscores, and start with a letter or digit.
+- **`no_seam_after`**: interior line numbers where two pieces may not meet.
+  A clip or pickup may span such a boundary, but neither may start or end
+  at it. Use an empty array if all line boundaries are open.
+
+The planner uses each line exactly once in script order. It minimizes the
+number of lines to rerecord, then the total number of pieces. On a tie,
+reading from the beginning, it prefers an existing clip over a pickup,
+then the lexically earlier clip ID or the shorter opening pickup.
+Input clip order does not affect the output.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Existing whole clips can assemble the script without pickups. |
+| 1 | No exact existing-only plan; the smallest pickup plan is shown. |
+| 2 | Invalid input; no plan. |
+
+No audio is read, played, edited or generated. The plan assumes you can
+make any proposed pickup as a continuous read and that supplied clips are
+accurately labeled. It checks neither wording fidelity nor audible joins,
+room tone, duration, or performance quality. Review the takes before editing.
+
+## Test
+
+```sh
+python3 -m unittest -v
+```
+
+Fictional fixtures only. MIT licensed.
