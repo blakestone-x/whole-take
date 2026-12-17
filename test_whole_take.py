@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import random
 import subprocess
@@ -20,7 +21,7 @@ class WholeTakeCLI(unittest.TestCase):
         self.output = Path(tmp.name) / "project.json"
 
     def cli(self, code, path=DEMO, *flags):
-        result = subprocess.run([sys.executable, "-X", "utf8", ROOT / "whole_take.py", path, *flags],
+        result = subprocess.run([sys.executable, ROOT / "whole_take.py", path, *flags],
                                 cwd=self.output.parent, capture_output=True, encoding="utf-8",
                                 timeout=10)
         self.assertEqual(result.returncode, code, result)
@@ -49,6 +50,33 @@ class WholeTakeCLI(unittest.TestCase):
                               "    4: You are looking at the evening sky.\n"
                               "    5: Now trace the arc to the horizon.\n"
                               "  KEEP winter-c | line 6\n")
+
+    def test_cli_writes_full_utf8_output_under_ascii_stdout(self):
+        project = {"lines": ["A café lights up.", "星が見える。", "Look west."],
+                   "clips": [{"id": "intro", "first": 1, "last": 1}],
+                   "no_seam_after": []}
+        self.output.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
+        env = dict(os.environ, PYTHONIOENCODING="ascii", PYTHONUTF8="0")
+        for flags in ((), ("--pickup-sheet",)):
+            with self.subTest(flags=flags):
+                result = subprocess.run(
+                    [sys.executable, ROOT / "whole_take.py", self.output, *flags],
+                    env=env, cwd=self.output.parent, capture_output=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 1, result)
+                self.assertEqual(result.stderr, b"")
+                plan = result.stdout.decode("utf-8")
+                self.assertIn("RECORD | lines 2–3", plan)
+                self.assertIn("Cue only (1): A café lights up.", plan)
+                self.assertIn("2: 星が見える。", plan)
+                self.assertEqual(plan.splitlines()[-1], "    3: Look west.")
+
+        project["clips"] = [{"id": "full", "first": 1, "last": 3}]
+        self.output.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
+        ready = subprocess.run([sys.executable, ROOT / "whole_take.py", self.output],
+                               env=env, capture_output=True, timeout=10)
+        self.assertEqual((ready.returncode, ready.stderr), (0, b""))
+        self.assertIn("KEEP full | lines 1–3", ready.stdout.decode("utf-8"))
 
     def test_sheet_keeps_continuous_reads_in_order_without_editor_rows(self):
         path = self.project([("editor-id-a", 2, 2), ("editor-id-b", 5, 6)], locked=[3])

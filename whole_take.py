@@ -3,9 +3,11 @@
 import argparse
 from collections import defaultdict
 from dataclasses import dataclass
+import io
 import json
 from pathlib import Path
 import re
+import sys
 
 
 @dataclass(frozen=True)
@@ -134,4 +136,11 @@ def main():
 
 
 if __name__ == "__main__":
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        if not sys.stdout.isatty():
+            # Preserve every script character in a saved or piped plan.
+            sys.stdout.reconfigure(encoding="utf-8")
+        elif sys.stdout.errors == "strict":
+            # Keep the terminal's encoding; escape unrenderable characters.
+            sys.stdout.reconfigure(errors="backslashreplace")
     raise SystemExit(main())

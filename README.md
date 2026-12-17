@@ -38,8 +38,10 @@ just the recording runs and their read-in cues:
 python3 whole_take.py examples/planetarium.json --pickup-sheet > pickups.txt
 ```
 
-Print `pickups.txt` from a text editor. Each RECORD block is one continuous
-read. Read-in cues are context only; record the numbered lines. The command
+Redirected plans and pickup sheets use UTF-8. Open and print `pickups.txt`
+in a text editor using that encoding. Interactive output keeps the terminal's
+encoding; it may show escapes for characters that cannot be displayed.
+Each RECORD block is one continuous read. Read-in cues are context only; record the numbered lines. The command
 still exits 1 when pickups are needed, even though it wrote a valid sheet.
 If there are no pickups, the sheet says READY and lists no clips.
 
