@@ -94,17 +94,23 @@ def plan(line_count, locked, clips):
     return result, best[0][0]
 
 
-def render(lines, pieces, count):
+def render(lines, pieces, count, *, pickup_sheet=False):
     if count:
         print(f"PICKUPS REQUIRED | {count} script line{'s' if count != 1 else ''} to rerecord")
     else:
         print("READY | all lines can use existing whole clips")
+    if pickup_sheet and count:
+        print("Pickup sheet | Record only the numbered lines; cue lines are read-in only.")
     for piece in pieces:
+        if pickup_sheet and piece.clip is not None:
+            continue
         span = (f"line {piece.end}" if piece.end == piece.start + 1
                 else f"lines {piece.start + 1}–{piece.end}")
         if piece.clip is not None:
             print(f"  KEEP {piece.clip} | {span}")
         else:
+            if pickup_sheet:
+                print()
             print(f"  RECORD | {span}")
             if piece.start:
                 print(f"    Cue only ({piece.start}): {lines[piece.start - 1]}")
@@ -115,13 +121,15 @@ def render(lines, pieces, count):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("project", type=Path, help="JSON script and approved whole clips")
+    parser.add_argument("--pickup-sheet", action="store_true",
+                        help="print only lines to record and their read-in cues")
     args = parser.parse_args()
     try:
         lines, locked, clips = read_project(args.project)
     except (OSError, ValueError, RecursionError) as exc:
         parser.exit(2, f"whole-take: {exc}\n")
     pieces, count = plan(len(lines), locked, clips)
-    render(lines, pieces, count)
+    render(lines, pieces, count, pickup_sheet=args.pickup_sheet)
     return int(count > 0)
 
 

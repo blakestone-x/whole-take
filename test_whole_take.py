@@ -19,8 +19,8 @@ class WholeTakeCLI(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.output = Path(tmp.name) / "project.json"
 
-    def cli(self, code, path=DEMO):
-        result = subprocess.run([sys.executable, "-X", "utf8", ROOT / "whole_take.py", path],
+    def cli(self, code, path=DEMO, *flags):
+        result = subprocess.run([sys.executable, "-X", "utf8", ROOT / "whole_take.py", path, *flags],
                                 cwd=self.output.parent, capture_output=True, encoding="utf-8",
                                 timeout=10)
         self.assertEqual(result.returncode, code, result)
@@ -49,6 +49,24 @@ class WholeTakeCLI(unittest.TestCase):
                               "    4: You are looking at the evening sky.\n"
                               "    5: Now trace the arc to the horizon.\n"
                               "  KEEP winter-c | line 6\n")
+
+    def test_sheet_keeps_continuous_reads_in_order_without_editor_rows(self):
+        path = self.project([("editor-id-a", 2, 2), ("editor-id-b", 5, 6)], locked=[3])
+        out = self.cli(1, path, "--pickup-sheet")
+        self.assertEqual(out, "PICKUPS REQUIRED | 3 script lines to rerecord\n"
+                              "Pickup sheet | Record only the numbered lines; cue lines are read-in only.\n"
+                              "\n  RECORD | line 1\n"
+                              "    1: Fictional line 1.\n"
+                              "\n  RECORD | lines 3–4\n"
+                              "    Cue only (2): Fictional line 2.\n"
+                              "    3: Fictional line 3.\n"
+                              "    4: Fictional line 4.\n")
+
+    def test_sheet_no_pickups_and_invalid_project(self):
+        path = self.project([("complete", 1, 6)])
+        self.assertEqual(self.cli(0, path, "--pickup-sheet"),
+                         "READY | all lines can use existing whole clips\n")
+        self.cli(2, self.project(count=0), "--pickup-sheet")
 
     def test_ready_prefers_one_whole_clip_to_two(self):
         path = self.project([("alpha", 1, 2), ("beta", 3, 6), ("whole", 1, 6)])

@@ -29,6 +29,20 @@ The tool keeps the opening and winter clips. It asks for one continuous read
 of lines 4 and 5, and leaves their protected seam untouched. The output
 includes line 3 for delivery context, not as part of the new clip.
 
+## Print a pickup sheet for the narrator
+
+Keep the default plan for the editor. For a separate plain-text sheet with
+just the recording runs and their read-in cues:
+
+```sh
+python3 whole_take.py examples/planetarium.json --pickup-sheet > pickups.txt
+```
+
+Print `pickups.txt` from a text editor. Each RECORD block is one continuous
+read. Read-in cues are context only; record the numbered lines. The command
+still exits 1 when pickups are needed, even though it wrote a valid sheet.
+If there are no pickups, the sheet says READY and lists no clips.
+
 ## Describe your script
 
 Provide a UTF-8 JSON file like the supplied example.
