@@ -68,18 +68,47 @@ def read_project(path):
     return lines, set(locked), spans
 
 
-def plan(line_count, locked, clips):
+def required_clips(clips, keep_ids, locked):
+    if len(set(keep_ids)) != len(keep_ids):
+        raise ValueError("duplicate --keep clip ID")
+    by_id = {clip.clip: clip for clip in clips}
+    fixed = []
+    for ident in keep_ids:
+        if ident not in by_id:
+            raise ValueError(f"unknown --keep clip ID: {ident!r}")
+        clip = by_id[ident]
+        if clip.start in locked or clip.end in locked:
+            raise ValueError(f"--keep clip {ident!r} starts or ends at a protected seam")
+        fixed.append(clip)
+    fixed.sort(key=lambda clip: clip.start)
+    for left, right in zip(fixed, fixed[1:]):
+        if left.end > right.start:
+            raise ValueError(f"--keep clips {left.clip!r} and {right.clip!r} overlap")
+    return fixed
+
+
+def plan(line_count, locked, clips, *, keep_ids=()):
     """Shortest path over script boundaries. Score: pickup lines, then pieces."""
+    fixed = required_clips(clips, keep_ids, locked)
+    required_at = {clip.start: clip for clip in fixed}
+    sealed = locked | {n for clip in fixed for n in range(clip.start + 1, clip.end)}
     edges = defaultdict(list)
     for clip in clips:
-        if clip.start not in locked and clip.end not in locked:
+        if clip.start not in sealed and clip.end not in sealed:
             edges[clip.start].append(clip)
-    boundaries = [n for n in range(line_count + 1) if n not in locked]
+    boundaries = [n for n in range(line_count + 1) if n not in sealed]
     best = {line_count: (0, 0)}
     next_piece = {}
+    limit = line_count
     for i, start in reversed(list(enumerate(boundaries[:-1]))):
-        # All legal later boundaries are possible ends for a new continuous read.
-        choices = edges[start] + [Segment(start, end, None) for end in boundaries[i + 1:]]
+        if start in required_at:
+            choices = [required_at[start]]
+            limit = start
+        else:
+            # No optional piece can cross the next required clip's start.
+            choices = [clip for clip in edges[start] if clip.end <= limit]
+            choices += [Segment(start, end, None)
+                        for end in boundaries[i + 1:] if end <= limit]
         def key(piece):
             tail_pickups, tail_pieces = best[piece.end]
             recorded = piece.end - piece.start if piece.clip is None else 0
@@ -125,12 +154,14 @@ def main():
     parser.add_argument("project", type=Path, help="JSON script and approved whole clips")
     parser.add_argument("--pickup-sheet", action="store_true",
                         help="print only lines to record and their read-in cues")
+    parser.add_argument("--keep", action="append", default=[], metavar="CLIP_ID",
+                        help="require this approved clip in the plan (repeatable)")
     args = parser.parse_args()
     try:
         lines, locked, clips = read_project(args.project)
+        pieces, count = plan(len(lines), locked, clips, keep_ids=args.keep)
     except (OSError, ValueError, RecursionError) as exc:
         parser.exit(2, f"whole-take: {exc}\n")
-    pieces, count = plan(len(lines), locked, clips)
     render(lines, pieces, count, pickup_sheet=args.pickup_sheet)
     return int(count > 0)
 

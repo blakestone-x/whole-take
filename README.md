@@ -45,6 +45,23 @@ Each RECORD block is one continuous read. Read-in cues are context only; record 
 still exits 1 when pickups are needed, even though it wrote a valid sheet.
 If there are no pickups, the sheet says READY and lists no clips.
 
+## Keep a specific performance
+
+Approved clips are normally candidates, not requirements. To preserve a
+specific take even if it means recording more lines elsewhere, use
+`--keep CLIP_ID` once for each required take:
+
+```sh
+python3 whole_take.py examples/planetarium.json --keep middle-b
+```
+
+This keeps `middle-b` (lines 3–5) and records lines 1–2 instead of 4–5.
+The tool still minimizes pickup lines, then pieces, among plans that
+include every required take. Clip IDs are exact and case-sensitive. Unknown
+or repeated IDs, overlapping required clips, and required clips that start
+or end at a protected seam exit 2 without a plan. Adjacent required clips
+and clips that merely span a protected seam are allowed.
+
 ## Describe your script
 
 Provide a UTF-8 JSON file like the supplied example.
