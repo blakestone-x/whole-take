@@ -152,17 +152,31 @@ def render(lines, pieces, count, *, pickup_sheet=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("project", type=Path, help="JSON script and approved whole clips")
-    parser.add_argument("--pickup-sheet", action="store_true",
-                        help="print only lines to record and their read-in cues")
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument("--pickup-sheet", action="store_true",
+                      help="print only lines to record and their read-in cues")
+    view.add_argument("--compare-open-seam", type=int, action="append", metavar="AFTER_LINE",
+                      help="compare plan costs if one currently protected seam were allowed")
     parser.add_argument("--keep", action="append", default=[], metavar="CLIP_ID",
                         help="require this approved clip in the plan (repeatable)")
     args = parser.parse_args()
     try:
         lines, locked, clips = read_project(args.project)
+        comparison = None
+        if args.compare_open_seam is not None:
+            if len(args.compare_open_seam) != 1 or args.compare_open_seam[0] not in locked:
+                raise ValueError("--compare-open-seam requires exactly one protected line number")
+            seam = args.compare_open_seam[0]
+            comparison = plan(len(lines), locked - {seam}, clips, keep_ids=args.keep)
         pieces, count = plan(len(lines), locked, clips, keep_ids=args.keep)
     except (OSError, ValueError, RecursionError) as exc:
         parser.exit(2, f"whole-take: {exc}\n")
     render(lines, pieces, count, pickup_sheet=args.pickup_sheet)
+    if comparison is not None:
+        alternative, pickups = comparison
+        print(f"HYPOTHETICAL | If a cut were allowed after line {seam} only:")
+        print(f"  Pickup lines: {count} -> {pickups}; pieces: {len(pieces)} -> {len(alternative)}.")
+        print("  The plan above still protects that seam.")
     return int(count > 0)
 
 

@@ -62,6 +62,16 @@ or repeated IDs, overlapping required clips, and required clips that start
 or end at a protected seam exit 2 without a plan. Adjacent required clips
 and clips that merely span a protected seam are allowed.
 
+## Check whether one protected seam costs pickups
+
+Run the editor's plan with `--compare-open-seam AFTER_LINE`, using a line
+listed in `no_seam_after`. The plan and exit code still enforce every current
+constraint. A separate hypothetical summary compares minimum pickup lines
+and pieces if you allowed a cut at just that boundary. Required clips and
+all other protected seams remain in effect. The command does not modify your
+file, claim that the new cut would sound good, or test combinations of cuts.
+It cannot be combined with `--pickup-sheet`.
+
 ## Describe your script
 
 Provide a UTF-8 JSON file like the supplied example.

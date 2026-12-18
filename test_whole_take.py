@@ -145,6 +145,31 @@ class WholeTakeCLI(unittest.TestCase):
         self.assertNotIn("KEEP", out)
         self.assertNotIn("Cue only", out)
 
+    def test_compare_open_seam_keeps_real_plan_and_exit_status(self):
+        path = self.project([("early", 1, 2), ("late", 3, 6)], locked=[2])
+        current = self.cli(1, path)
+        out = self.cli(1, path, "--compare-open-seam", "2")
+        self.assertEqual(out, current +
+                         "HYPOTHETICAL | If a cut were allowed after line 2 only:\n"
+                         "  Pickup lines: 6 -> 0; pieces: 1 -> 2.\n"
+                         "  The plan above still protects that seam.\n")
+
+    def test_compare_open_seam_can_have_no_effect_and_keeps_other_constraints(self):
+        path = self.project([("early", 1, 2), ("middle", 3, 4), ("tail", 5, 6)],
+                            locked=[2, 4])
+        out = self.cli(1, path, "--compare-open-seam", "2")
+        self.assertIn("Pickup lines: 6 -> 4; pieces: 1 -> 2.", out)
+        path = self.project([("wide", 1, 6), ("pinned", 2, 4),
+                             ("late", 5, 6)], locked=[5])
+        out = self.cli(1, path, "--compare-open-seam", "5", "--keep", "pinned")
+        self.assertIn("KEEP pinned", out)
+        self.assertIn("Pickup lines: 1 -> 1; pieces: 3 -> 3.", out)
+
+    def test_compare_open_seam_rejects_unlocked_or_multiple_numbers(self):
+        path = self.project(locked=[2, 4])
+        for flags in (("1",), ("6",), ("2", "--compare-open-seam", "4")):
+            self.cli(2, path, "--compare-open-seam", *flags)
+
     def test_protected_boundary_inside_existing_clip_is_allowed(self):
         path = self.project([("early", 1, 2), ("across", 1, 4), ("late", 5, 6)], locked=[2])
         self.assertIn("KEEP across | lines 1–4", self.cli(0, path))
@@ -167,6 +192,28 @@ class WholeTakeCLI(unittest.TestCase):
 
 
 class IndependentOracle(unittest.TestCase):
+    def test_single_seam_comparison_matches_exhaustive_partitions(self):
+        rng = random.Random(5179)
+        for _ in range(100):
+            n = rng.randint(2, 6)
+            seam = rng.randrange(1, n)
+            locks = {seam} | {i for i in range(1, n) if rng.randrange(3) == 0}
+            spans = {(a, b) for a in range(n) for b in range(a + 1, n + 1)
+                     if rng.randrange(3) == 0}
+            clips = [Segment(a, b, f"clip-{a}-{b}") for a, b in sorted(spans)]
+            for protected in (locks, locks - {seam}):
+                costs = []
+                for mask in range(1 << (n - 1)):
+                    cuts = [i for i in range(1, n) if mask & (1 << (i - 1))]
+                    if protected.intersection(cuts):
+                        continue
+                    boundaries = [0, *cuts, n]
+                    ranges = list(zip(boundaries, boundaries[1:]))
+                    costs.append((sum(b-a for a, b in ranges if (a,b) not in spans),
+                                  len(ranges)))
+                pieces, pickups = plan(n, protected, clips)
+                self.assertEqual((pickups, len(pieces)), min(costs))
+
     def test_required_clips_against_exhaustive_partitions(self):
         rng = random.Random(6601)
         for _ in range(100):
